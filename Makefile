@@ -62,6 +62,7 @@ SERVER_LDLIBS = $(MAIN_LDLIBS) -lcjson $(THREAD_FLAGS)
 
 CLIENT_SRCS = \
 	client/main.c \
+        client/net.c \
 	common/framing.c \
 	common/protocol_json.c
 
