@@ -43,6 +43,10 @@ SERVER_SRCS = \
 	server/dispatcher.c \
 	server/handlers_auth.c \
     server/handlers_slots.c \
+	server/handlers_booking.c \
+	server/handlers_schedule.c \
+	server/handlers_minutes.c \
+	server/handlers_history.c \
 	common/framing.c \
 	common/protocol_json.c \
 	src/services.c \

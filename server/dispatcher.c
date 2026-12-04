@@ -6,6 +6,10 @@
 #include "../common/protocol.h"
 #include "handlers_auth.h"
 #include "handlers_slots.h"
+#include "handlers_booking.h"
+#include "handlers_schedule.h"
+#include "handlers_minutes.h"
+#include "handlers_history.h"
 
 /*
  * Bảo vệ Store và Services dùng chung giữa các client threads.
@@ -195,6 +199,72 @@ cJSON *dispatcher_dispatch(
             );
             break;
 
+        case CMD_BOOK:
+            code = handle_book(
+                session,
+                request->data,
+                &response_data,
+                &error_message
+            );
+            break;
+
+        case CMD_CANCEL:
+            code = handle_cancel(
+                session,
+                request->data,
+                &response_data,
+                &error_message
+            );
+            break;
+
+        case CMD_VIEW_WEEK:
+            code = handle_view_week(
+                session,
+                request->data,
+                &response_data,
+                &error_message
+            );
+            break;
+        case CMD_CREATE_SLOT:
+            code = handle_create_slot(
+                session,
+                request->data,
+                &response_data,
+                &error_message
+            );
+            break;
+        case CMD_EDIT_SLOT:
+            code = handle_edit_slot(
+                session,
+                request->data,
+                &response_data,
+                &error_message
+            );
+            break; 
+        case CMD_VIEW_DAY:
+            code = handle_view_day(
+                session,
+                request->data,
+                &response_data,
+                &error_message
+            );
+            break; 
+        case CMD_ADD_MINUTES:
+            code = handle_add_minutes(
+                session,
+                request->data,
+                &response_data,
+                &error_message
+            );
+            break;
+        case CMD_HISTORY:
+            code = handle_history(
+                session,
+                request->data,
+                &response_data,
+                &error_message
+            );
+            break;
         default:
             /*
              * Các handler nghiệp vụ sẽ được triển khai ở CP8.
