@@ -365,6 +365,7 @@ void store_shutdown(void) {
  * USERS
  * ========================================================= */
 
+
 int store_user_insert(const User *user, UserId *out_id) {
     if (user == NULL || out_id == NULL || !db_ready()) {
         return ERR_INVALID_FIELD;
@@ -376,21 +377,22 @@ int store_user_insert(const User *user, UserId *out_id) {
         return ERR_INVALID_FIELD;
     }
 
-    char created_at[32];
-    snprintf(created_at, sizeof(created_at), "%lld",
-             (long long)time(NULL));
+    char id_buf[32];
+    char created_at_buf[32];
+
+    snprintf(created_at_buf, sizeof(created_at_buf),
+             "%lld", (long long)time(NULL));
 
     const char *params[] = {
         user->username,
         user->password,
         user->name,
         role,
-        created_at
+        created_at_buf
     };
 
     PGresult *res = exec_params(
-        "INSERT INTO users "
-        "(username, password, display_name, role, created_at) "
+        "INSERT INTO users (username, password, display_name, role, created_at) "
         "VALUES ($1, $2, $3, $4, $5) RETURNING id",
         5,
         params
@@ -407,18 +409,60 @@ int store_user_insert(const User *user, UserId *out_id) {
         return error;
     }
 
-    int64_t id;
-    bool ok = parse_i64(PQgetvalue(res, 0, 0), &id);
+    snprintf(id_buf, sizeof(id_buf), "%s", PQgetvalue(res, 0, 0));
+
+    *out_id = (UserId)strtoll(id_buf, NULL, 10);
+
+    PQclear(res);
+
+    return ERR_SUCCESS;
+}
+int store_user_update_password(
+    UserId id,
+    const char *new_password
+) {
+    if (new_password == NULL || !db_ready()) {
+        return ERR_INVALID_FIELD;
+    }
+
+    char id_text[32];
+
+    snprintf(
+        id_text,
+        sizeof(id_text),
+        "%lld",
+        (long long)id
+    );
+
+    const char *params[] = {
+        new_password,
+        id_text
+    };
+
+    PGresult *res = exec_params(
+        "UPDATE users SET password = $1 WHERE id = $2",
+        2,
+        params
+    );
+
+    if (res == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    bool ok = PQresultStatus(res) == PGRES_COMMAND_OK;
+    char *affected = PQcmdTuples(res);
+
+    bool updated = ok && affected != NULL &&
+                   strcmp(affected, "1") == 0;
+
     PQclear(res);
 
     if (!ok) {
         return ERR_INTERNAL;
     }
 
-    *out_id = id;
-    return ERR_SUCCESS;
+    return updated ? ERR_SUCCESS : ERR_USER_NOT_FOUND;
 }
-
 bool store_user_get_by_id(UserId id, User *out_user) {
     if (out_user == NULL || !db_ready()) {
         return false;

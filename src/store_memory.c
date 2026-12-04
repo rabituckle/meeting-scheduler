@@ -2,6 +2,7 @@
 
 #include <string.h>
 #include <ctype.h>
+#include <stdio.h>
 
 /* Dữ liệu được giữ hoàn toàn nội bộ trong Store. */
 static User users[STORE_MAX_USERS];
@@ -81,6 +82,30 @@ int store_user_insert(const User *user, UserId *out_id) {
     *out_id = new_user.id;
 
     return ERR_SUCCESS;
+}
+
+int store_user_update_password(
+    UserId id,
+    const char *new_password
+) {
+    if (new_password == NULL) {
+        return ERR_INVALID_FIELD;
+    }
+
+    for (size_t i = 0; i < user_count; i++) {
+        if (users[i].id == id) {
+            snprintf(
+                users[i].password,
+                sizeof(users[i].password),
+                "%s",
+                new_password
+            );
+
+            return ERR_SUCCESS;
+        }
+    }
+
+    return ERR_USER_NOT_FOUND;
 }
 
 bool store_user_get_by_id(UserId id, User *out_user) {

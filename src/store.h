@@ -21,6 +21,10 @@ int store_user_insert(const User *user, UserId *out_id);
 bool store_user_get_by_id(UserId id, User *out_user);
 bool store_user_get_by_username(const char *username, User *out_user);
 bool store_user_list(User *out, size_t capacity, size_t *out_count);
+int store_user_update_password(
+    UserId id,
+    const char *new_password
+);
 
 /* SLOTS */
 int store_slot_insert(const Slot *slot, SlotId *out_id);

@@ -1,9 +1,12 @@
 
 #include "services.h"
 #include "store.h"
+#include "password.h"
 
 #include <ctype.h>
 #include <string.h>
+#include <stdio.h>
+
 
 /* =========================================================
  * INTERNAL HELPERS
@@ -57,7 +60,6 @@ static bool valid_username(const char *username) {
 
     return true;
 }
-
 static bool valid_password(const char *password) {
     if (password == NULL) {
         return false;
@@ -300,6 +302,7 @@ bool service_is_username_exists(const char *username) {
     return store_user_get_by_username(username, &user);
 }
 
+
 int register_user(
     const char *username,
     const char *password,
@@ -322,8 +325,12 @@ int register_user(
     User user = {0};
 
     strncpy(user.username, username, sizeof(user.username) - 1);
-    strncpy(user.password, password, sizeof(user.password) - 1);
     strncpy(user.name, name, sizeof(user.name) - 1);
+
+    if (password_hash(password, user.password, sizeof(user.password)) != 0) {
+        return ERR_INTERNAL;
+    }
+
     user.role = role;
 
     return store_user_insert(&user, out_user_id);
@@ -346,8 +353,52 @@ int login_user(
         return ERR_INVALID_AUTH;
     }
 
-    if (strcmp(user.password, password) != 0) {
-        return ERR_INVALID_AUTH;
+    if (password_is_hash(user.password)) {
+        /*
+         * Tài khoản đã có hash:
+         * xác minh bằng SHA-512 crypt.
+         */
+        if (!password_verify(password, user.password)) {
+            return ERR_INVALID_AUTH;
+        }
+    } else {
+        /*
+         * Tài khoản cũ đang lưu mật khẩu thô:
+         * xác minh rồi nâng cấp lên hash.
+         */
+        if (!password_equal_constant_time(
+                password,
+                user.password
+            )) {
+            return ERR_INVALID_AUTH;
+        }
+
+        char new_hash[PASSWORD_STORAGE_LEN];
+
+        if (password_hash(
+                password,
+                new_hash,
+                sizeof(new_hash)
+            ) != 0) {
+            return ERR_INTERNAL;
+        }
+
+        int update_result = store_user_update_password(
+            user.id,
+            new_hash
+        );
+
+        if (update_result != ERR_SUCCESS) {
+            return ERR_INTERNAL;
+        }
+
+        strncpy(
+            user.password,
+            new_hash,
+            sizeof(user.password) - 1
+        );
+
+        user.password[sizeof(user.password) - 1] = '\0';
     }
 
     *out_user = user;

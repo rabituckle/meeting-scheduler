@@ -17,6 +17,7 @@
 /* Kích thước buffer, bao gồm ký tự kết thúc '\0' */
 #define USERNAME_LEN       (USERNAME_MAX + 1)
 #define PASSWORD_LEN       (PASSWORD_MAX + 1)
+#define PASSWORD_STORAGE_LEN 128
 #define DISPLAY_NAME_LEN  (DISPLAY_NAME_MAX + 1)
 #define MINUTES_LEN        (MINUTES_MAX + 1)
 
@@ -81,7 +82,7 @@ typedef enum {
 typedef struct {
     UserId id;
     char username[USERNAME_LEN];
-    char password[PASSWORD_LEN];
+    char password[PASSWORD_STORAGE_LEN];
     char name[DISPLAY_NAME_LEN];
     Role role;
 } User;
