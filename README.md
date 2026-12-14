@@ -2,7 +2,7 @@
 
 > **Mục đích:** Tài liệu này giúp thành viên mới tiếp nhận dự án hiểu kiến trúc, chuẩn bị môi trường, cấu hình cơ sở dữ liệu, biên dịch, khởi chạy, sử dụng tài khoản kiểm thử và xác minh kết nối giữa máy khách và máy chủ.
 >
-> **Trạng thái tại thời điểm viết tài liệu:** Máy chủ TCP bằng C và máy khách dòng lệnh bằng C đã được triển khai. Hệ thống lưu trữ PostgreSQL và giao thức JSON qua TCP đã hoạt động. Kiểm thử tích hợp TCP đã thành công. Giao diện Tkinter **chưa được triển khai**. Kiểm thử kết nối giữa hai máy tính vật lý qua mạng LAN **chưa được thực hiện**.
+> **Trạng thái tại thời điểm viết tài liệu:** Máy chủ TCP bằng C và máy khách dòng lệnh bằng C đã được triển khai. Hệ thống lưu trữ PostgreSQL và giao thức JSON qua TCP đã hoạt động. Kiểm thử tích hợp TCP đã thành công. Giao diện đồ họa (GUI) **Java Swing** đã được triển khai trong thư mục `gui/` (xem mục 13) và đã kiểm thử thủ công với máy chủ C thật trên macOS (qua Docker). Kiểm thử kết nối giữa hai máy tính vật lý qua mạng LAN **chưa được thực hiện**.
 
 ---
 
@@ -177,7 +177,7 @@ Ghi chú:
 - `src/services.c` chứa logic nghiệp vụ, bao gồm điều kiện lọc lịch sử của giáo viên.
 - `server.c` và `client.c` ở thư mục gốc là các bản thử nghiệm cũ. Không mặc định đây là các tệp được Makefile sử dụng; hãy dùng đúng target trong Makefile.
 
-Thư mục và mã nguồn GUI hiện chưa được triển khai. Tkinter được đề xuất cho GUI trong tương lai, nhưng tại thời điểm bàn giao, gói `python3-tk` chưa được cài.
+Thư mục `gui/` chứa giao diện đồ họa **Java Swing** (không dùng thư viện ngoài, chỉ cần JDK). Chi tiết cấu trúc, cách build, chạy và test xem mục 13.
 
 ---
 
@@ -219,13 +219,7 @@ sudo apt install -y build-essential make gcc gdb pkg-config \
   libcjson-dev postgresql postgresql-client python3
 ```
 
-Gói Tkinter được cài riêng:
-
-```bash
-sudo apt install -y python3-tk
-```
-
-Tkinter không bắt buộc để biên dịch hoặc chạy máy khách/máy chủ C hiện tại. Chỉ cần nếu triển khai GUI bằng Tkinter trong tương lai.
+GUI Java Swing cần JDK (OpenJDK 17 trở lên; đã kiểm thử với OpenJDK 23). JDK không bắt buộc để biên dịch hoặc chạy máy khách/máy chủ C. Cài trên Ubuntu bằng `sudo apt install -y openjdk-17-jdk`, hoặc trên macOS bằng `brew install openjdk`.
 
 ### 4.2. Vị trí repository
 
@@ -584,7 +578,7 @@ Response thành công đã nhận được:
 ### 11.4. Những phần kiểm thử còn thiếu
 
 - Chưa có máy tính vật lý thứ hai kết nối qua Wi-Fi/LAN.
-- GUI chưa được triển khai.
+- GUI Java Swing đã được kiểm thử thủ công trên macOS với máy chủ C thật (Docker, `BACKEND=memory`); chưa kiểm thử với PostgreSQL và chưa kiểm thử qua mạng LAN giữa hai máy vật lý.
 - Chưa thực hiện thành công thao tác `ADD_MINUTES` thủ công với một buổi gặp đã đến thời gian bắt đầu trong phiên terminal tương tác. Integration test đã kiểm tra command phía server; trường hợp slot tương lai bị từ chối đã được xác nhận là đúng.
 - Quy trình khởi tạo database trên máy hoàn toàn mới cần được xác minh từ các tệp SQL/setup của repository.
 
@@ -630,16 +624,15 @@ Tài khoản đang có session hoạt động theo trạng thái server. Hãy đ
 
 Đây là phản hồi nghiệp vụ của `ADD_MINUTES` khi thời gian bắt đầu buổi gặp còn ở tương lai. Không phải lỗi TCP hoặc JSON.
 
-### `python3 -m tkinter` báo `No module named tkinter`
+### Chạy `gui/run_server_docker.sh` báo `port is already allocated` / `address already in use`
 
-Cài gói Ubuntu:
+Trên macOS, cổng `5000` thường bị **AirPlay Receiver** chiếm. Script tự động chuyển sang cổng `5001` trên máy host (server C trong container vẫn chạy cổng `5000`). Khi đó chạy GUI bằng `./gui/run_gui.sh 127.0.0.1 5001`.
+
+Nếu container cũ còn sót, dừng bằng:
 
 ```bash
-sudo apt update
-sudo apt install -y python3-tk
+docker rm -f meeting-scheduler-server
 ```
-
-Tkinter chỉ cần cho GUI tương lai nếu chọn Python Tkinter.
 
 ### `make clean` đã xóa executable
 
@@ -652,40 +645,78 @@ make client
 
 ---
 
-## 13. GUI và hướng phát triển tiếp theo
+## 13. Giao diện đồ họa (GUI) Java Swing
 
-Python Tkinter đã được đề xuất làm giao diện GUI tiếp theo vì có thể tái sử dụng giao thức TCP JSON hiện tại mà không cần viết lại máy chủ C.
+GUI là một chương trình máy khách độc lập viết bằng **Java Swing** (không dùng thư viện ngoài, chỉ cần JDK), nằm trong thư mục `gui/`. GUI dùng cùng giao thức TCP/JSON theo dòng như `client_app`, nên không cần sửa máy chủ C và không kết nối trực tiếp đến PostgreSQL. Chạy được trên macOS, Linux và Windows.
 
-Cấu trúc dự kiến:
+### 13.1. Cấu trúc thư mục `gui/`
 
 ```text
 gui/
-├── main.py
-├── network.py
-├── login.py
-├── student.py
-└── teacher.py
+├── src/
+│   ├── Main.java           # Điểm vào: java Main [host] [port]
+│   ├── JsonUtil.java       # Parser/serializer JSON (không phụ thuộc thư viện ngoài)
+│   ├── Protocol.java       # Hằng số, mã lỗi (khớp common/protocol.h), đổi timestamp <-> ngày giờ
+│   ├── NetworkClient.java  # Socket TCP, phân khung theo '\n', đối chiếu req_id
+│   ├── UiStyle.java        # Giao diện dùng chung (màu, font, bảng)
+│   ├── LoginFrame.java     # Nhập host/port, Login, Register, rẽ nhánh theo vai trò
+│   ├── StudentFrame.java   # Giao diện sinh viên
+│   └── TeacherFrame.java   # Giao diện giáo viên
+├── run_gui.sh              # Biên dịch và chạy GUI
+├── run_server_docker.sh    # Chạy máy chủ C thật trong Docker (BACKEND=memory)
+└── mock_server.py          # Máy chủ giả lập bằng Python để phát triển nhanh
 ```
 
-Đây mới là cấu trúc đề xuất, chưa phải mã nguồn đã tồn tại.
+### 13.2. Chức năng
 
-GUI cần:
+**Sinh viên:** xem khung giờ còn trống (có lọc theo giáo viên và loại slot), đặt lịch cá nhân hoặc nhóm, xem lịch theo tuần, hủy lịch.
 
-- Kết nối đến cùng TCP server và sử dụng cùng định dạng request/response JSON.
-- Tách phần networking khỏi phần màn hình/widget.
-- Hỗ trợ đăng nhập/đăng xuất và dashboard theo vai trò.
-- Hiển thị slot còn trống và trạng thái booking.
-- Cho phép sinh viên đặt/hủy lịch và xem lịch tuần.
-- Cho phép giáo viên tạo/sửa slot, xem lịch ngày, thêm nội dung buổi gặp và xem lịch sử.
-- Xử lý rõ lỗi kết nối và mã lỗi server.
-- Không kết nối trực tiếp đến PostgreSQL.
+**Giáo viên:** khai báo khung giờ (`individual`, `group`, `both`), sửa khung giờ, xem lịch theo ngày kèm danh sách sinh viên đã đặt, nhập hoặc sửa biên bản họp (cho buổi đang diễn ra hoặc đã qua), xem lịch sử các buổi họp (có bộ lọc theo từng sinh viên ở phía GUI).
 
-Trước khi phát triển GUI bằng Tkinter, cài và kiểm tra:
+Mọi thao tác mạng chạy trong `SwingWorker` nên giao diện không bị treo khi chờ máy chủ. Thời gian được đổi giữa Unix timestamp (gửi/nhận với máy chủ) và `YYYY-MM-DD HH:MM` theo múi giờ máy khách.
+
+### 13.3. Biên dịch và chạy
+
+Yêu cầu: JDK 17 trở lên (`javac -version`).
 
 ```bash
-sudo apt install -y python3-tk
-python3 -m tkinter
+./gui/run_gui.sh                  # kết nối mặc định 127.0.0.1:5000
+./gui/run_gui.sh 192.168.1.10 5000
+./gui/run_gui.sh --jar            # đóng gói gui/build/meeting-gui.jar
+java -jar gui/build/meeting-gui.jar <host> <port>
 ```
+
+Host và port cũng có thể nhập trực tiếp trên màn hình đăng nhập (nút `Test` để thử kết nối).
+
+### 13.4. Kiểm thử GUI trên macOS (máy chủ C không chạy native được)
+
+`src/password.c` dùng `<crypt.h>`/`crypt_r()` của Linux nên máy chủ C không biên dịch trực tiếp trên macOS. Có hai cách:
+
+**Cách 1 — Máy chủ C thật trong Docker (khuyến nghị):**
+
+```bash
+./gui/run_server_docker.sh        # build và chạy server_app với BACKEND=memory
+./gui/run_gui.sh 127.0.0.1 5001   # dùng cổng script in ra
+```
+
+- Script dùng Ubuntu 22.04, không cần cài PostgreSQL; dữ liệu nằm trong RAM và mất khi dừng container, nên cần tự đăng ký tài khoản mới.
+- Trên macOS, cổng `5000` thường bị AirPlay Receiver chiếm; script tự map sang cổng host `5001`. Có thể chỉ định cổng: `./gui/run_server_docker.sh 5002`.
+- Dừng bằng `Ctrl+C`, hoặc `docker rm -f meeting-scheduler-server`.
+
+**Cách 2 — Máy chủ giả lập bằng Python (phát triển giao diện nhanh):**
+
+```bash
+python3 gui/mock_server.py        # cổng 5000, có thể truyền cổng khác: python3 gui/mock_server.py 5099
+./gui/run_gui.sh
+```
+
+Có sẵn tài khoản `teacher01`, `student01`, `student02` (mật khẩu `123456`) và dữ liệu mẫu. `mock_server.py` chỉ mô phỏng giao thức để phát triển GUI; kiểm tra cuối cùng phải dùng máy chủ C thật.
+
+### 13.5. Lưu ý
+
+- Mã lỗi, tên command (`REGISTER`, `LOGIN`, `CREATE_SLOT`...) và định dạng thời gian của GUI phải khớp `common/protocol.h` và `server/dispatcher.c`. Khi đổi giao thức phía máy chủ, cần cập nhật `gui/src/Protocol.java` và các màn hình tương ứng.
+- Lệnh `HISTORY` hiện chưa nhận tham số sinh viên; GUI lọc theo sinh viên ở phía máy khách trên toàn bộ kết quả trả về.
+- Yêu cầu đề tài ghi máy khách và máy chủ chạy trên hai máy riêng; cần kiểm thử GUI qua LAN trước khi báo cáo.
 
 ---
 
@@ -728,6 +759,7 @@ Trước khi triển khai thực tế:
 11. Chạy `python3 tests/integration_tcp.py`.
 12. Chỉ sử dụng tài khoản test trong database phát triển cục bộ.
 13. Đọc phần mạng và bảo mật trước khi thử kết nối LAN hoặc Internet.
+14. Thử GUI: cài JDK, chạy `./gui/run_gui.sh <host> <port>` (xem mục 13).
 
 ---
 
@@ -752,7 +784,7 @@ Tài liệu này phân biệt rõ thông tin đã quan sát được với các 
 - Tên và thứ tự chạy các tệp SQL migration/seed.
 - Makefile/máy khách hiện tại có hỗ trợ cấu hình endpoint mà không sửa source hay không.
 - Kết nối LAN từ máy tính vật lý thứ hai.
-- Triển khai GUI và tích hợp GUI với server.
+- Kiểm thử GUI Java Swing với máy chủ dùng PostgreSQL và qua mạng LAN giữa hai máy vật lý.
 - Cấu hình bảo mật và triển khai production.
 
 Khi xác minh được mục nào, hãy cập nhật tài liệu bằng câu lệnh chính xác và output mong đợi.
