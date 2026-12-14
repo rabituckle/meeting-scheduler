@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 
 /* =========================================================
@@ -705,6 +706,9 @@ int cancel_booking(
 
     booking.status = BOOKING_CANCELLED;
     booking.cancelled_at = now;
+    booking.has_cancelled_slot_time = true;
+    booking.cancelled_slot_start = slot.start_time;
+    booking.cancelled_slot_end = slot.end_time;
 
     return store_booking_update(&booking);
 }
@@ -1141,6 +1145,78 @@ int service_get_slot_bookings(
     }
 
     *out_count = count;
+    return ERR_SUCCESS;
+}
+
+/* =========================================================
+ * QUERY: TEACHER CANCELLATIONS
+ * ========================================================= */
+
+static int compare_cancellations(const void *left, const void *right) {
+    const Booking *a = left;
+    const Booking *b = right;
+
+    if (a->cancelled_at != b->cancelled_at) {
+        return a->cancelled_at > b->cancelled_at ? -1 : 1;
+    }
+    return (a->id < b->id) - (a->id > b->id);
+}
+
+int service_get_teacher_cancellations(
+    UserId teacher_id,
+    CancellationView *out,
+    size_t capacity,
+    size_t *out_count,
+    bool *truncated
+) {
+    if (out_count == NULL || truncated == NULL || (capacity > 0 && out == NULL)) {
+        return ERR_INVALID_FIELD;
+    }
+
+    int result = validate_teacher(teacher_id);
+    if (result != ERR_SUCCESS) {
+        return result;
+    }
+
+    Slot slots[STORE_MAX_SLOTS];
+    Booking bookings[STORE_MAX_BOOKINGS];
+    User users[STORE_MAX_USERS];
+
+    size_t slot_count, booking_count, user_count;
+    if (!get_all_slots(slots, &slot_count) ||
+        !get_all_bookings(bookings, &booking_count) ||
+        !get_all_users(users, &user_count)) {
+        return ERR_INTERNAL;
+    }
+
+    qsort(bookings, booking_count, sizeof(bookings[0]), compare_cancellations);
+    *out_count = 0;
+    *truncated = false;
+
+    for (size_t i = 0; i < booking_count; i++) {
+        const Booking *booking = &bookings[i];
+        Slot slot;
+        if (booking->status != BOOKING_CANCELLED ||
+            !find_slot_in_list(slots, slot_count, booking->slot_id, &slot) ||
+            slot.teacher_id != teacher_id) {
+            continue;
+        }
+
+        User student;
+        if (!find_user_in_list(users, user_count, booking->student_id, &student)) {
+            continue;
+        }
+
+        if (*out_count == capacity) {
+            *truncated = true;
+            break;
+        }
+
+        CancellationView *item = &out[*out_count];
+        item->booking = *booking;
+        memcpy(item->student_name, student.name, sizeof(item->student_name));
+        (*out_count)++;
+    }
     return ERR_SUCCESS;
 }
 

@@ -40,7 +40,8 @@ typedef enum {
     CMD_EDIT_SLOT,
     CMD_VIEW_DAY,
     CMD_ADD_MINUTES,
-    CMD_HISTORY
+    CMD_HISTORY,
+    CMD_LIST_CANCELLATIONS
 } Command;
 
 static Command find_command(const char *type)
@@ -59,6 +60,7 @@ static Command find_command(const char *type)
     if (strcmp(type, "VIEW_DAY") == 0) return CMD_VIEW_DAY;
     if (strcmp(type, "ADD_MINUTES") == 0) return CMD_ADD_MINUTES;
     if (strcmp(type, "HISTORY") == 0) return CMD_HISTORY;
+    if (strcmp(type, "LIST_CANCELLATIONS") == 0) return CMD_LIST_CANCELLATIONS;
 
     return CMD_UNKNOWN;
 }
@@ -102,6 +104,7 @@ static int check_access(Session *session, Command command)
         case CMD_VIEW_DAY:
         case CMD_ADD_MINUTES:
         case CMD_HISTORY:
+        case CMD_LIST_CANCELLATIONS:
             return session_has_role(session, ROLE_TEACHER)
                 ? PROTO_OK
                 : PROTO_FORBIDDEN;
@@ -251,6 +254,14 @@ cJSON *dispatcher_dispatch(
             break; 
         case CMD_ADD_MINUTES:
             code = handle_add_minutes(
+                session,
+                request->data,
+                &response_data,
+                &error_message
+            );
+            break;
+        case CMD_LIST_CANCELLATIONS:
+            code = handle_list_cancellations(
                 session,
                 request->data,
                 &response_data,

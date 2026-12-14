@@ -19,4 +19,11 @@ int handle_cancel(
     const char **out_message
 );
 
+int handle_list_cancellations(
+    Session *session,
+    const cJSON *data,
+    cJSON **out_data,
+    const char **out_message
+);
+
 #endif

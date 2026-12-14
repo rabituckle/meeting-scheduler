@@ -263,3 +263,86 @@ int handle_cancel(
     *out_data = result;
     return PROTO_OK;
 }
+
+static cJSON *cancellation_json(const CancellationView *view)
+{
+    const Booking *booking = &view->booking;
+    cJSON *item = cJSON_CreateObject();
+
+    if (item == NULL ||
+        !cJSON_AddNumberToObject(item, "booking_id", (double)booking->id) ||
+        !cJSON_AddNumberToObject(item, "slot_id", (double)booking->slot_id) ||
+        !cJSON_AddNumberToObject(item, "student_id", (double)booking->student_id) ||
+        !cJSON_AddStringToObject(item, "student_name", view->student_name) ||
+        !cJSON_AddNumberToObject(item, "cancelled_at", (double)booking->cancelled_at)) {
+        cJSON_Delete(item);
+        return NULL;
+    }
+
+    bool has_times;
+    if (booking->has_cancelled_slot_time) {
+        has_times = cJSON_AddNumberToObject(item, "start_time", (double)booking->cancelled_slot_start) &&
+                    cJSON_AddNumberToObject(item, "end_time", (double)booking->cancelled_slot_end);
+    } else {
+        has_times = cJSON_AddNullToObject(item, "start_time") &&
+                    cJSON_AddNullToObject(item, "end_time");
+    }
+
+    if (!has_times) {
+        cJSON_Delete(item);
+        return NULL;
+    }
+    return item;
+}
+
+int handle_list_cancellations(
+    Session *session,
+    const cJSON *data,
+    cJSON **out_data,
+    const char **out_message
+)
+{
+    if (session == NULL || out_data == NULL || out_message == NULL ||
+        !cJSON_IsObject(data)) {
+        return PROTO_BAD_REQUEST;
+    }
+
+    *out_data = NULL;
+    *out_message = NULL;
+    CancellationView cancellations[LIST_MAX];
+    size_t count;
+    bool truncated;
+
+    dispatcher_data_lock();
+    int result = service_get_teacher_cancellations(
+        session->user_id, cancellations, LIST_MAX, &count, &truncated
+    );
+    dispatcher_data_unlock();
+
+    if (result != ERR_SUCCESS) {
+        *out_message = "Cannot retrieve cancellations";
+        return PROTO_INTERNAL_ERROR;
+    }
+
+    cJSON *response = cJSON_CreateObject();
+    if (response == NULL) {
+        return PROTO_INTERNAL_ERROR;
+    }
+    cJSON *items = cJSON_AddArrayToObject(response, "cancellations");
+    if (items == NULL || !cJSON_AddBoolToObject(response, "truncated", truncated)) {
+        cJSON_Delete(response);
+        return PROTO_INTERNAL_ERROR;
+    }
+
+    for (size_t i = 0; i < count; i++) {
+        cJSON *item = cancellation_json(&cancellations[i]);
+        if (item == NULL || !cJSON_AddItemToArray(items, item)) {
+            cJSON_Delete(item);
+            cJSON_Delete(response);
+            return PROTO_INTERNAL_ERROR;
+        }
+    }
+
+    *out_data = response;
+    return PROTO_OK;
+}

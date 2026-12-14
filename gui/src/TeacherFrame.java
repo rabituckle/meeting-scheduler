@@ -78,6 +78,8 @@ public class TeacherFrame extends JFrame {
     private final String host;
     private final int port;
     private final JLabel statusLabel;
+    private final CancellationPanel cancellations;
+    private boolean closing;
 
     // Tab 1: My Available Slots
     private final DefaultTableModel mySlotsModel;
@@ -361,7 +363,12 @@ public class TeacherFrame extends JFrame {
 
         tabs.addTab("Meeting History (By Student)", historyTab);
 
-        add(tabs, BorderLayout.CENTER);
+        cancellations = new CancellationPanel(client, () -> tabs.setSelectedIndex(3));
+        tabs.addTab("Booking Cancellations", cancellations);
+        JPanel dashboard = new JPanel(new BorderLayout());
+        dashboard.add(cancellations.banner(), BorderLayout.NORTH);
+        dashboard.add(tabs, BorderLayout.CENTER);
+        add(dashboard, BorderLayout.CENTER);
 
         // Status Bar
         statusLabel = new JLabel("Loading teacher dashboard...");
@@ -449,7 +456,7 @@ public class TeacherFrame extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                client.disconnect();
+                closeWindow();
             }
         });
 
@@ -457,13 +464,16 @@ public class TeacherFrame extends JFrame {
         loadMySlots();
         loadDailySchedule();
         loadHistory();
+        cancellations.start();
     }
 
     private void handleNetworkFailure(Exception ex) {
+        if (!beginClosing()) {
+            return;
+        }
+
         UiStyle.showError(this, "Lost connection to server:\n" + ex.getMessage() + "\nReturning to login screen.");
-        client.disconnect();
-        dispose();
-        new LoginFrame(host, port).setVisible(true);
+        disconnectInBackground(false, true);
     }
 
     // ============================================================
@@ -1144,13 +1154,39 @@ public class TeacherFrame extends JFrame {
         }, () -> saveHistoryMinutesBtn.setEnabled(true));
     }
 
+    private boolean beginClosing() {
+        if (closing) {
+            return false;
+        }
+
+        closing = true;
+        cancellations.stop();
+        return true;
+    }
+
+    private void closeWindow() {
+        if (beginClosing()) {
+            disconnectInBackground(false, false);
+        }
+    }
+
     private void performLogout() {
+        if (!beginClosing()) {
+            return;
+        }
+
         statusLabel.setText("Logging out...");
+        disconnectInBackground(true, true);
+    }
+
+    private void disconnectInBackground(boolean logout, boolean returnToLogin) {
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() {
                 try {
-                    client.sendRequest("LOGOUT", new LinkedHashMap<>());
+                    if (logout) {
+                        client.sendRequest("LOGOUT", Map.of());
+                    }
                 } catch (Exception ignored) {
                 } finally {
                     client.disconnect();
@@ -1160,8 +1196,10 @@ public class TeacherFrame extends JFrame {
 
             @Override
             protected void done() {
-                dispose();
-                new LoginFrame(host, port).setVisible(true);
+                if (returnToLogin && isDisplayable()) {
+                    dispose();
+                    new LoginFrame(host, port).setVisible(true);
+                }
             }
         }.execute();
     }

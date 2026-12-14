@@ -260,6 +260,13 @@ export MEETING_DB_PASSWORD=123456
 
 Cổng PostgreSQL được cấu hình trong dự án là `5433`. Không mặc định PostgreSQL đang chạy ở cổng Ubuntu phổ biến `5432`.
 
+Nếu database đã được khởi tạo bằng schema cũ, chạy lệnh sau với tài khoản quản trị schema (đặt `MEETING_SCHEMA_OWNER` bằng tên tài khoản đó) trước khi dùng server mới. Lệnh chỉ thêm hai cột cho giờ hẹn tại thời điểm hủy. Database mới dùng `sql/schema.sql` như bình thường.
+
+```bash
+psql -h 127.0.0.1 -p 5433 -U "$MEETING_SCHEMA_OWNER" -d meeting_scheduler \
+  -v ON_ERROR_STOP=1 -f sql/add_cancellation_slot_times.sql
+```
+
 ### 5.1. Kiểm tra PostgreSQL
 
 Cấu hình service/cluster PostgreSQL có thể khác nhau giữa các máy. Kiểm tra bằng:
@@ -457,7 +464,7 @@ Không mong đợi trường `status`. Định dạng response hiện tại dùn
 
 ### 9.2. Danh sách command
 
-Máy chủ hiện triển khai 12 command:
+Máy chủ hiện triển khai 13 command:
 
 | Command | Vai trò/mục đích | Dữ liệu request chính |
 |---|---|---|
@@ -473,11 +480,12 @@ Máy chủ hiện triển khai 12 command:
 | `VIEW_DAY` | Lịch ngày của giáo viên | `start_time`, `end_time` |
 | `ADD_MINUTES` | Giáo viên thêm nội dung buổi gặp | `booking_id`, `content` |
 | `HISTORY` | Lịch sử đặt lịch của giáo viên | `{}` |
+| `LIST_CANCELLATIONS` | Danh sách lượt hủy thuộc khung giờ của giáo viên đang đăng nhập | `{}` |
 
 Máy chủ kiểm tra quyền theo vai trò. Tổng quát:
 
 - Sinh viên: `LIST_SLOTS`, `BOOK`, `CANCEL`, `VIEW_WEEK`.
-- Giáo viên: `LIST_SLOTS`, `CREATE_SLOT`, `EDIT_SLOT`, `VIEW_DAY`, `ADD_MINUTES`, `HISTORY`.
+- Giáo viên: `LIST_SLOTS`, `CREATE_SLOT`, `EDIT_SLOT`, `VIEW_DAY`, `ADD_MINUTES`, `HISTORY`, `LIST_CANCELLATIONS`.
 - `REGISTER`, `LOGIN`, `LOGOUT` là các thao tác đăng ký/xác thực/session.
 
 ### 9.3. Cách biểu diễn thời gian
@@ -672,6 +680,8 @@ gui/
 **Sinh viên:** xem khung giờ còn trống (có lọc theo giáo viên và loại slot), đặt lịch cá nhân hoặc nhóm, xem lịch theo tuần, hủy lịch.
 
 **Giáo viên:** khai báo khung giờ (`individual`, `group`, `both`), sửa khung giờ, xem lịch theo ngày kèm danh sách sinh viên đã đặt, nhập hoặc sửa biên bản họp (cho buổi đang diễn ra hoặc đã qua), xem lịch sử các buổi họp (có bộ lọc theo từng sinh viên ở phía GUI).
+
+**Thông báo hủy lịch:** tab **Booking Cancellations** của giáo viên tải danh sách khi đăng nhập và làm mới mỗi 5 giây. Lượt hủy mới trong phiên hiện banner có nút **View** và tự ẩn sau 6 giây. Danh sách giữ giờ hẹn tại thời điểm hủy kể cả khi khung giờ được sửa sau đó.
 
 Mọi thao tác mạng chạy trong `SwingWorker` nên giao diện không bị treo khi chờ máy chủ. Thời gian được đổi giữa Unix timestamp (gửi/nhận với máy chủ) và `YYYY-MM-DD HH:MM` theo múi giờ máy khách.
 
