@@ -1,0 +1,6 @@
+[2026-12-14 16:19:19] CLIENT->SERVER 127.0.0.1:38877 {"type":"LOGIN","req_id":1,"data":{"username":"teacher01","password":"[REDACTED]"}}
+[2026-12-14 16:19:19] SERVER->CLIENT 127.0.0.1:38877 {"type":"LOGIN","req_id":1,"code":200,"data":{"user_id":1,"username":"teacher01","name":"Trinh Luong Viet","role":"teacher"}}
+[2026-12-14 16:19:22] CLIENT->SERVER 127.0.0.1:38877 {"type":"LIST_SLOTS","req_id":2,"data":{}}
+[2026-12-14 16:19:22] SERVER->CLIENT 127.0.0.1:38877 {"type":"LIST_SLOTS","req_id":2,"code":200,"data":{"slots":[{"slot_id":2,"teacher_name":"Trinh Luong Viet","start_time":1797325200,"end_time":1797328800,"type":"group","max_size":5,"active_count":0,"mode_locked":false,"locked_mode":null}]}}
+[2026-12-14 16:19:28] CLIENT->SERVER 127.0.0.1:38877 {"type":"VIEW_DAY","req_id":3,"data":{"start_time":1797267600,"end_time":1797354000}}
+[2026-12-14 16:19:28] SERVER->CLIENT 127.0.0.1:38877 {"type":"VIEW_DAY","req_id":3,"code":200,"data":{"count":1,"slots":[{"slot_id":2,"start_time":1797325200,"end_time":1797328800,"type":"group","max_size":5,"active_count":0,"bookings":[]}]}}
