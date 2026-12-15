@@ -271,6 +271,14 @@ static bool parse_booking(
     out->slot_id = slot_id;
     out->student_id = student_id;
 
+    out->has_cancelled_slot_time = !PQgetisnull(res, row, 7) &&
+                                   !PQgetisnull(res, row, 8);
+    if (out->has_cancelled_slot_time &&
+        (!parse_time(PQgetvalue(res, row, 7), &out->cancelled_slot_start) ||
+         !parse_time(PQgetvalue(res, row, 8), &out->cancelled_slot_end))) {
+        return false;
+    }
+
     return text_to_booking_mode(
                PQgetvalue(res, row, 3),
                &out->mode
@@ -298,7 +306,8 @@ static const char *SLOT_COLUMNS =
     "id, teacher_id, start_ts, end_ts, type, max_size";
 
 static const char *BOOKING_COLUMNS =
-    "id, slot_id, student_id, mode, status, created_at, cancelled_at";
+    "id, slot_id, student_id, mode, status, created_at, cancelled_at, "
+    "cancelled_slot_start_ts, cancelled_slot_end_ts";
 
 /* =========================================================
  * LIFECYCLE
@@ -829,6 +838,7 @@ int store_booking_update(const Booking *booking) {
 
     char id[32], slot_id[32], student_id[32];
     char created_at[32], cancelled_at[32];
+    char cancelled_slot_start[32], cancelled_slot_end[32];
 
     snprintf(id, sizeof(id), "%lld", (long long)booking->id);
     snprintf(slot_id, sizeof(slot_id), "%lld",
@@ -839,18 +849,27 @@ int store_booking_update(const Booking *booking) {
              (long long)booking->created_at);
     snprintf(cancelled_at, sizeof(cancelled_at), "%lld",
              (long long)booking->cancelled_at);
+    snprintf(cancelled_slot_start, sizeof(cancelled_slot_start), "%lld",
+             (long long)booking->cancelled_slot_start);
+    snprintf(cancelled_slot_end, sizeof(cancelled_slot_end), "%lld",
+             (long long)booking->cancelled_slot_end);
 
+    bool cancelled = booking->status == BOOKING_CANCELLED;
+    bool has_snapshot = cancelled && booking->has_cancelled_slot_time;
     const char *params[] = {
         slot_id, student_id, mode, status,
         created_at,
-        booking->status == BOOKING_CANCELLED ? cancelled_at : NULL,
+        cancelled ? cancelled_at : NULL,
+        has_snapshot ? cancelled_slot_start : NULL,
+        has_snapshot ? cancelled_slot_end : NULL,
         id
     };
 
     PGresult *res = exec_params(
         "UPDATE bookings SET slot_id=$1, student_id=$2, mode=$3, "
-        "status=$4, created_at=$5, cancelled_at=$6 WHERE id=$7",
-        7,
+        "status=$4, created_at=$5, cancelled_at=$6, "
+        "cancelled_slot_start_ts=$7, cancelled_slot_end_ts=$8 WHERE id=$9",
+        9,
         params
     );
 

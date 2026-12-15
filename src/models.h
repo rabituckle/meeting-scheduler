@@ -106,6 +106,9 @@ typedef struct {
     BookingStatus status;
     time_t created_at;
     time_t cancelled_at;
+    bool has_cancelled_slot_time;
+    time_t cancelled_slot_start;
+    time_t cancelled_slot_end;
 } Booking;
 
 /* Biên bản: mỗi booking có tối đa một biên bản */

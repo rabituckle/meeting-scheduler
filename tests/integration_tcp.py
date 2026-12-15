@@ -326,6 +326,50 @@ def main():
         assert meeting_booking_id in remaining_ids
         assert cancel_booking_id not in remaining_ids
 
+        check(
+            student.send("LIST_CANCELLATIONS"),
+            403,
+            "Students cannot list teacher cancellations"
+        )
+        check(student.send("CANCEL", {"booking_id": cancel_booking_id}), 404, "Repeated CANCEL")
+        check(teacher.send("EDIT_SLOT", {
+            "slot_id": cancel_slot_id,
+            "start_time": edited_start + 7200,
+            "end_time": edited_end + 7200,
+            "type": "individual",
+            "max_size": 1
+        }), 200, "EDIT_SLOT after cancellation")
+        check(teacher.send("LOGOUT"), 200, "LOGOUT before checking cancellation history")
+        check(teacher.send("LIST_CANCELLATIONS"), 401, "Cancellations require login")
+        login(teacher, teacher_username)
+
+        cancellations = check(
+            teacher.send("LIST_CANCELLATIONS"), 200, "Read cancellations after login"
+        )
+        assert cancellations["truncated"] is False
+        assert len(cancellations["cancellations"]) == 1
+        cancellation = cancellations["cancellations"][0]
+        assert cancellation["booking_id"] == cancel_booking_id
+        assert cancellation["student_id"] == student_id
+        assert cancellation["student_name"] == "Integration Student"
+        assert cancellation["slot_id"] == cancel_slot_id
+        assert cancellation["start_time"] == edited_start
+        assert cancellation["end_time"] == edited_end
+        assert cancellation["cancelled_at"] > 0
+
+        other_teacher = TCPClient()
+        try:
+            other_username = f"it_other_{token}"
+            register(other_teacher, other_username, "Other Teacher", "teacher")
+            login(other_teacher, other_username)
+            other_cancellations = check(
+                other_teacher.send("LIST_CANCELLATIONS", {"teacher_id": teacher_id}),
+                200, "A teacher cannot list another teacher's cancellations"
+            )
+            assert other_cancellations["cancellations"] == []
+        finally:
+            other_teacher.close()
+
         # -------------------------------------------------
         # 10. Chờ meeting bắt đầu
         # -------------------------------------------------

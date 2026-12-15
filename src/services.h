@@ -46,6 +46,11 @@ typedef struct {
     Minutes minutes;
 } TeacherHistoryView;
 
+typedef struct {
+    Booking booking;
+    char student_name[DISPLAY_NAME_LEN];
+} CancellationView;
+
 /* Lifecycle */
 int services_init(void);
 void services_shutdown(void);
@@ -150,6 +155,14 @@ int service_get_slot_bookings(
     SlotBookingView *out,
     size_t capacity,
     size_t *out_count
+);
+
+int service_get_teacher_cancellations(
+    UserId teacher_id,
+    CancellationView *out,
+    size_t capacity,
+    size_t *out_count,
+    bool *truncated
 );
 
 int service_get_teacher_history(

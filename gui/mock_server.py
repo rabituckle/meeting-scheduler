@@ -103,7 +103,8 @@ def handle_request(session, req):
 
     known = {
         "REGISTER", "LOGIN", "LOGOUT", "LIST_SLOTS", "BOOK", "CANCEL",
-        "VIEW_WEEK", "CREATE_SLOT", "EDIT_SLOT", "VIEW_DAY", "ADD_MINUTES", "HISTORY"
+        "VIEW_WEEK", "CREATE_SLOT", "EDIT_SLOT", "VIEW_DAY", "ADD_MINUTES", "HISTORY",
+        "LIST_CANCELLATIONS"
     }
     if cmd not in known:
         return make_err(cmd, req_id, 400, "Unknown command")
@@ -120,7 +121,8 @@ def handle_request(session, req):
             return make_err(cmd, req_id, 401, "Invalid session state")
         if cmd in ("BOOK", "CANCEL", "VIEW_WEEK") and session["role"] != "student":
             return make_err(cmd, req_id, 403, "Permission denied")
-        if cmd in ("CREATE_SLOT", "EDIT_SLOT", "VIEW_DAY", "ADD_MINUTES", "HISTORY") and session["role"] != "teacher":
+        if cmd in ("CREATE_SLOT", "EDIT_SLOT", "VIEW_DAY", "ADD_MINUTES",
+                   "HISTORY", "LIST_CANCELLATIONS") and session["role"] != "teacher":
             return make_err(cmd, req_id, 403, "Permission denied")
 
     now = int(time.time())
@@ -284,10 +286,31 @@ def handle_request(session, req):
             b = bookings.get(bid)
             if not b or b["student_id"] != session["user_id"] or b["status"] != "active":
                 return make_err(cmd, req_id, 404, "Booking not found")
-            if now >= slots[b["slot_id"]]["start_time"]:
+            slot = slots[b["slot_id"]]
+            if now >= slot["start_time"]:
                 return make_err(cmd, req_id, 417, "Booking can no longer be cancelled")
-            b["status"] = "cancelled"
+            b.update({
+                "status": "cancelled", "cancelled_at": now,
+                "cancelled_slot_start": slot["start_time"],
+                "cancelled_slot_end": slot["end_time"],
+            })
             return make_resp(cmd, req_id, 200, {"booking_id": bid})
+
+        if cmd == "LIST_CANCELLATIONS":
+            items = [{
+                "booking_id": b["id"],
+                "slot_id": b["slot_id"],
+                "student_id": b["student_id"],
+                "student_name": users[b["student_id"]]["name"],
+                "start_time": b.get("cancelled_slot_start"),
+                "end_time": b.get("cancelled_slot_end"),
+                "cancelled_at": b["cancelled_at"],
+            } for b in bookings.values()
+                if b["status"] == "cancelled" and slots[b["slot_id"]]["teacher_id"] == session["user_id"]]
+            items.sort(key=lambda item: (item["cancelled_at"], item["booking_id"]), reverse=True)
+            return make_resp(cmd, req_id, 200, {
+                "cancellations": items[:200], "truncated": len(items) > 200,
+            })
 
         if cmd == "VIEW_WEEK":
             st, en = data.get("start_time"), data.get("end_time")

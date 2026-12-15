@@ -105,6 +105,8 @@ CREATE TABLE bookings (
     created_at BIGINT NOT NULL,
 
     cancelled_at BIGINT,
+    cancelled_slot_start_ts BIGINT,
+    cancelled_slot_end_ts BIGINT,
 
     CONSTRAINT bookings_mode_check
         CHECK (mode IN ('individual', 'group')),
